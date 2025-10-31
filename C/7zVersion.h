@@ -2,7 +2,7 @@
 #define MY_VER_MINOR 9
 #define MY_VER_BUILD 0
 #define MY_VERSION_NUMBERS "24.09"
-#define MY_VERSION MY_VERSION_NUMBERS
+#define MY_VERSION MY_VERSION_NUMBERS " [root.io r1]"
 
 #ifdef MY_CPU_NAME
   #define MY_VERSION_CPU MY_VERSION " (" MY_CPU_NAME ")"

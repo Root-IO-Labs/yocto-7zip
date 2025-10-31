@@ -310,9 +310,9 @@ static const CSwitchForm kSwitchForms[] =
   { "spd", SWFRM_SIMPLE },
   { "spe", SWFRM_MINUS },
   { "spf", SWFRM_STRING_SINGL(0) },
-  
+
   { "snh", SWFRM_MINUS },
-  { "snld", SWFRM_MINUS },
+  { "snld", SWFRM_STRING },
   { "snl", SWFRM_MINUS },
   { "sni", SWFRM_SIMPLE },
 
@@ -1497,6 +1497,30 @@ void CArcCmdLineParser::Parse2(CArcCmdLineOptions &options)
       if (!options.SymLinks.Def)
         nt.SymLinks.Val = true;
 
+      // CVE-2025-55188: Graduated security level
+      if (parser[NKey::kSymLinks_AllowDangerous].ThereIs)
+      {
+        const UString &s = parser[NKey::kSymLinks_AllowDangerous].PostStrings[0];
+        UInt32 v = 5; // default: 5 to match 7-Zip 25.01
+        if (!s.IsEmpty())
+        {
+          // Support legacy 24.09 boolean syntax for backward compatibility
+          if (s.Len() == 1 && (s[0] == '+' || s[0] == '-'))
+          {
+            // Legacy syntax: -snld+ (strict) or -snld- (permissive)
+            v = (s[0] == '+') ? 5 : 20;
+          }
+          else
+          {
+            // New graduated security syntax: -snld[0-20]
+            if (!StringToUInt32(s, v))
+              throw CArcCmdLineException("Unsupported switch postfix -snld (use 0-20, +, or -)", s);
+            if (v > 20)
+              throw CArcCmdLineException("Invalid danger level (must be 0-20) -snld", s);
+          }
+        }
+        nt.SymLinks_DangerousLevel = (unsigned)v;
+      }
       nt.SymLinks_AllowDangerous = symLinks_AllowDangerous;
 
       nt.ReplaceColonForAltStream = parser[NKey::kReplaceColonForAltStream].ThereIs;
