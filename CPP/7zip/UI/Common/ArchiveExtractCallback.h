@@ -68,13 +68,17 @@ struct CExtractNtOptions
 
   UInt64 MemLimit;
 
+  // CVE-2025-55188: Boolean security control
+  bool SymLinks_BlockDangerous;
+
   CExtractNtOptions():
       ReplaceColonForAltStream(false),
       WriteToAltStreamIfColon(false),
       ExtractOwner(false),
       PreserveATime(false),
       OpenShareForWrite(false),
-      MemLimit((UInt64)(Int64)-1)
+      MemLimit((UInt64)(Int64)-1),
+      SymLinks_BlockDangerous(true) // default: true (secure)
   {
     SymLinks.Val = true;
     SymLinks_AllowDangerous.Val = false;
@@ -208,6 +212,22 @@ struct CLinkInfo
   }
 
   bool Parse(const Byte *data, size_t dataSize, bool isLinuxData);
+};
+
+// CVE-2025-55188: Deferred link processing
+struct CPostLink
+{
+  UInt32 Index_in_Arc;
+  bool item_IsDir;
+  UString item_Path;
+  UStringVector item_PathParts;
+  struct CProcessedFileInfo {
+    CArcTime CTime, ATime, MTime;
+    UInt32 Attrib;
+    bool Attrib_Defined, CTime_Defined, ATime_Defined, MTime_Defined;
+  } item_FileInfo;
+  FString fullProcessedPath_from;
+  CLinkInfo LinkInfo;
 };
 
 #endif // SUPPORT_LINKS
@@ -416,10 +436,11 @@ private:
   void SetAttrib();
 
 public:
-  HRESULT SendMessageError(const char *message, const FString &path);
-  HRESULT SendMessageError_with_Error(HRESULT errorCode, const char *message, const FString &path);
-  HRESULT SendMessageError_with_LastError(const char *message, const FString &path);
-  HRESULT SendMessageError2(HRESULT errorCode, const char *message, const FString &path1, const FString &path2);
+  HRESULT SendMessageError(const char *message, const FString &path) const;
+  HRESULT SendMessageError_with_Error(HRESULT errorCode, const char *message, const FString &path) const;
+  HRESULT SendMessageError_with_LastError(const char *message, const FString &path) const;
+  HRESULT SendMessageError2(HRESULT errorCode, const char *message, const FString &path1, const FString &path2) const;
+  HRESULT SendMessageError2_with_LastError(const char *message, const FString &path1, const FString &path2) const;
 
 #if defined(_WIN32) && !defined(UNDER_CE) && !defined(Z7_SFX)
   NExtract::NZoneIdMode::EEnum ZoneMode;
@@ -492,6 +513,14 @@ private:
   // HRESULT MyCopyFile(ISequentialOutStream *outStream);
   HRESULT Link(const FString &fullProcessedPath);
   HRESULT ReadLink();
+
+  // CVE-2025-55188 security methods
+  CObjectVector<CPostLink> _postLinks;
+  HRESULT SetLink(const FString &fullProcessedPath, const CLinkInfo &link, bool &linkWasSet);
+  HRESULT SetLink2(const CPostLink &postLink, bool &linkWasSet) const;
+  HRESULT SetPostLinks() const;
+  HRESULT CreateHardLink2(const FString &newFilePath, const FString &existFilePath, bool &link_was_Created) const;
+  HRESULT DeleteLinkFileAlways_or_RemoveEmptyDir(const FString &path, bool checkThatFileIsEmpty) const;
 
 public:
   // call PrepareHardLinks() after Init()

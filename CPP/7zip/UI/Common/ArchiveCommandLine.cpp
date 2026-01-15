@@ -1497,6 +1497,11 @@ void CArcCmdLineParser::Parse2(CArcCmdLineOptions &options)
       if (!options.SymLinks.Def)
         nt.SymLinks.Val = true;
 
+      // CVE-2025-55188: Use existing 24.09 -snld- flag for security control
+      // -snld- sets symLinks_AllowDangerous.Val = true (permissive mode)
+      // No flag means secure mode by default (block dangerous symlinks)
+      nt.SymLinks_BlockDangerous = !(symLinks_AllowDangerous.Def && symLinks_AllowDangerous.Val);
+
       nt.SymLinks_AllowDangerous = symLinks_AllowDangerous;
 
       nt.ReplaceColonForAltStream = parser[NKey::kReplaceColonForAltStream].ThereIs;
